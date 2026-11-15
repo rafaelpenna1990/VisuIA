@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { trackSignup } from '../lib/adsTracking.js';
 
 // Same login/signup logic as AuthGate.js, but as an overlay instead of a
 // full-page takeover — used on the landing page so clicking "Gerar" (or
@@ -28,6 +29,7 @@ export default function AuthModal({ initialMode = 'login', onAuthenticated, onCl
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Algo deu errado');
+      if (mode === 'signup') trackSignup();
       onAuthenticated(data.user, mode);
     } catch (err) {
       setError(err.message);

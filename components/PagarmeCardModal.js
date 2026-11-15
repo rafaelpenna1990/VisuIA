@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import { trackSubscription, trackPurchase } from '../lib/adsTracking.js';
 
 
 // Máscaras dos campos (só dígitos entram; a formatação aparece sozinha).
@@ -122,6 +123,9 @@ export default function PagarmeCardModal({ config, onClose, onSuccess }) {
   const pollRef = useRef(null);
 
   const finish = () => {
+    // Conversão para o ChatGPT Ads (trocar cartão não conta).
+    if (isSub) trackSubscription(config.plan.id, config.trialDays > 0);
+    else if (!isChange) trackPurchase(config.pack.amount_cents);
     setDone(true);
     setTimeout(() => {
       if (onSuccess) onSuccess();
