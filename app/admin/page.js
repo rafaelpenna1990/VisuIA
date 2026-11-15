@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from 'react';
 import Logo from '../../components/Logo';
 import AdminSubscribersTab from '../../components/AdminSubscribersTab';
 import AdminInvoicesTab from '../../components/AdminInvoicesTab';
+import AdminPurchasesTab from '../../components/AdminPurchasesTab';
 
 const CATEGORY_SLUGS = [
   { slug: 'imagem', label: 'Imagem' },
@@ -16,6 +17,7 @@ const TABS = [
   { id: 'config', label: 'Configurações' },
   { id: 'users', label: 'Usuários' },
   { id: 'subscribers', label: 'Assinantes' },
+  { id: 'purchases', label: 'Compras avulsas' },
   { id: 'invoices', label: 'Notas a emitir' },
   { id: 'appearance', label: 'Aparência' },
   { id: 'marketing', label: 'Marketing' },
@@ -128,6 +130,7 @@ export default function AdminPage() {
         {tab === 'config' && <ConfigTab adminKey={key} />}
         {tab === 'users' && <UsersTab adminKey={key} />}
         {tab === 'subscribers' && <AdminSubscribersTab adminKey={key} />}
+        {tab === 'purchases' && <AdminPurchasesTab adminKey={key} />}
         {tab === 'invoices' && <AdminInvoicesTab adminKey={key} onCountsChange={setPendingInvoices} />}
         {tab === 'appearance' && <AppearanceTab adminKey={key} />}
         {tab === 'marketing' && <MarketingTab adminKey={key} />}
