@@ -12,6 +12,7 @@ import {
     getDurationsForModel,
     getResolutionsForVideoModel,
 } from '../models.js';
+import { saveMedia } from '../saveMedia.js';
 import GeneratingHint from './GeneratingHint.jsx';
 
 // ─── Personagem consistente ─────────────────────────────────────────────────
@@ -824,22 +825,10 @@ export default function CinemaStudio({ apiKey, onGenerationComplete, historyItem
     }, [handleGenerate]);
 
     // ── Download ──
-    const handleDownload = useCallback(async () => {
+    const handleDownload = useCallback(() => {
         if (!canvasUrl) return;
-        try {
-            const response = await fetch(canvasUrl);
-            const blob = await response.blob();
-            const blobUrl = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = blobUrl;
-            a.download = `cinema-shot-${Date.now()}.${canvasType === 'video' ? 'mp4' : 'jpg'}`;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(blobUrl);
-        } catch {
-            window.open(canvasUrl, '_blank');
-        }
+        const isVideo = canvasType === 'video';
+        saveMedia(canvasUrl, `cinema-shot-${Date.now()}.${isVideo ? 'mp4' : 'jpg'}`, isVideo ? 'video' : 'image');
     }, [canvasUrl, canvasType]);
 
     // ── Share ──

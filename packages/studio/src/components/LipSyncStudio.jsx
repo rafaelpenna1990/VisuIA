@@ -12,6 +12,7 @@ import {
     getLipSyncModelById,
     getResolutionsForLipSyncModel,
 } from '../models.js';
+import { saveMedia } from '../saveMedia.js';
 
 // Builds a public /share link for a result — see app/share/page.js. No
 // backend call, no database row: the media URL is already public on
@@ -392,22 +393,7 @@ export default function LipSyncStudio({ apiKey, onGenerationComplete, historyIte
         setInternalHistory((prev) => [entry, ...prev].slice(0, 30));
     }, []);
 
-    const downloadFile = async (url, filename) => {
-        try {
-            const response = await fetch(url);
-            const blob = await response.blob();
-            const blobUrl = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = blobUrl;
-            a.download = filename;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(blobUrl);
-        } catch {
-            window.open(url, '_blank');
-        }
-    };
+    const downloadFile = (url, filename) => saveMedia(url, filename, 'video');
 
     // ── Share ───────────────────────────────────────────────────────────────
     const handleShare = async () => {

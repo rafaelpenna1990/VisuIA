@@ -3,6 +3,7 @@
 import { Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
+import { saveMedia } from '../../packages/studio/src/saveMedia.js';
 
 // Public, no-auth share page — Fase 1 of "Compartilhar/exportar direto".
 // Deliberately has NO backend route and NO database table: the media URL
@@ -16,22 +17,9 @@ function ShareContent() {
   const type = params.get('t') === 'video' ? 'video' : 'image';
   const prompt = params.get('p') || '';
 
-  const handleDownload = async () => {
+  const handleDownload = () => {
     if (!url) return;
-    try {
-      const response = await fetch(url);
-      const blob = await response.blob();
-      const blobUrl = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = blobUrl;
-      a.download = `visuia-${Date.now()}.${type === 'video' ? 'mp4' : 'jpg'}`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(blobUrl);
-    } catch {
-      window.open(url, '_blank');
-    }
+    saveMedia(url, `visuia-${Date.now()}.${type === 'video' ? 'mp4' : 'jpg'}`, type);
   };
 
   if (!url) {

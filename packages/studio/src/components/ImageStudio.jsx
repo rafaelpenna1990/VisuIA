@@ -18,6 +18,7 @@ import {
   getMaxImagesForI2IModel,
   getSecondImageFieldForI2IModel,
 } from "../models.js";
+import { saveMedia } from "../saveMedia.js";
 
 // ─── helpers ────────────────────────────────────────────────────────────────
 
@@ -29,21 +30,8 @@ import {
 const CHARACTER_IMAGE_MODEL_ID = "minimax-image-01-subject-reference";
 
 
-async function downloadImage(url, filename) {
-  try {
-    const response = await fetch(url);
-    const blob = await response.blob();
-    const blobUrl = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = blobUrl;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(blobUrl);
-  } catch {
-    window.open(url, "_blank");
-  }
+function downloadImage(url, filename) {
+  return saveMedia(url, filename, "image");
 }
 
 // Builds a public /share link for a result — see app/share/page.js. No

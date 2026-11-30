@@ -19,6 +19,7 @@ import {
     getResolutionsForV2VModel,
     getModesForModel,
 } from '../models.js';
+import { saveMedia } from '../saveMedia.js';
 
 // Modelo da Muapi que gera um vídeo novo mantendo o rosto/identidade de uma
 // pessoa (1 foto de referência + prompt descrevendo a cena) — já funciona
@@ -41,21 +42,8 @@ function getEffectNamesForModel(modelList, modelId) {
     return model?.inputs?.name?.enum || [];
 }
 
-async function downloadFile(url, filename) {
-    try {
-        const response = await fetch(url);
-        const blob = await response.blob();
-        const blobUrl = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = blobUrl;
-        a.download = filename;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(blobUrl);
-    } catch {
-        window.open(url, '_blank');
-    }
+function downloadFile(url, filename) {
+    return saveMedia(url, filename, 'video');
 }
 
 // Builds a public /share link for a result — see app/share/page.js. No
