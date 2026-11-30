@@ -593,11 +593,17 @@ export default function VideoStudio({ apiKey, onGenerationComplete, historyItems
 
     // ── Personagens ──────────────────────────────────────────────────────────
     // Escolher um personagem salvo: usa a foto de referência dele como se
-    // fosse um upload normal de imagem (i2v), e troca pro modelo de
-    // "reference" da Muapi (mantém o rosto, o prompt só descreve a cena nova).
+    // fosse um upload normal de imagem (i2v). Se o modelo que já está
+    // escolhido aceita imagem (i2v), ele é MANTIDO — a pessoa escolheu aquele
+    // modelo de propósito. Só quando o modelo atual não aceita imagem (ex.:
+    // texto→vídeo) é que troca pro modelo "reference" da Muapi (mantém o
+    // rosto, o prompt só descreve a cena nova).
     const handleSelectCharacter = useCallback((character) => {
         const availableI2V = filterEnabled(i2vModels, disabledModelIds);
-        const charModel = availableI2V.find(m => m.id === CHARACTER_VIDEO_MODEL_ID) || availableI2V[0];
+        const currentI2V = imageMode ? availableI2V.find(m => m.id === selectedModel) : null;
+        const charModel = currentI2V
+            || availableI2V.find(m => m.id === CHARACTER_VIDEO_MODEL_ID)
+            || availableI2V[0];
         if (!charModel) {
             alert('Nenhum modelo de personagem consistente disponível agora.');
             return;
@@ -615,7 +621,7 @@ export default function VideoStudio({ apiKey, onGenerationComplete, historyItems
         applyControlsForModel(charModel.id, true, false);
         setSelectedCharacterId(character.id);
         setOpenDropdown(null);
-    }, [disabledModelIds, v2vMode, applyControlsForModel]);
+    }, [disabledModelIds, v2vMode, imageMode, selectedModel, applyControlsForModel]);
 
     // Salva a foto de referência já enviada (modo imagem, i2v) como um
     // personagem com nome, pra não precisar reenviar a mesma foto depois.
