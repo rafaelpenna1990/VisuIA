@@ -600,7 +600,17 @@ export default function VideoStudio({ apiKey, onGenerationComplete, historyItems
     // rosto, o prompt só descreve a cena nova).
     const handleSelectCharacter = useCallback((character) => {
         const availableI2V = filterEnabled(i2vModels, disabledModelIds);
-        const currentI2V = imageMode ? availableI2V.find(m => m.id === selectedModel) : null;
+        // 1) modelo atual já é i2v → mantém; 2) modelo atual é t2v → usa o "irmão"
+        // i2v da mesma família (ex.: kling-v3.0-pro-text-to-video →
+        // kling-v3.0-pro-image-to-video); 3) senão cai no Vidu Q2 Reference.
+        const siblingId = String(selectedModel || '')
+            .replace(/-text-to-video-fast$/, '-image-to-video-fast')
+            .replace(/-text-to-video$/, '-image-to-video')
+            .replace(/-t2v$/, '-i2v')
+            .replace(/-t2v-fast$/, '-i2v-fast');
+        const currentI2V = imageMode
+            ? availableI2V.find(m => m.id === selectedModel)
+            : availableI2V.find(m => m.id === siblingId);
         const charModel = currentI2V
             || availableI2V.find(m => m.id === CHARACTER_VIDEO_MODEL_ID)
             || availableI2V[0];
