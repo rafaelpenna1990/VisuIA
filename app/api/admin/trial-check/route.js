@@ -25,19 +25,27 @@ async function check(sub) {
       'GET',
       `/invoices?subscription_id=${encodeURIComponent(sub.stripe_subscription_id)}&size=10`
     );
-    out.faturas = (inv?.data || []).map((i) => {
-      const c = i.charge || {};
-      const t = c.last_transaction || {};
-      return {
-        status_fatura: i.status,
-        valor: i.amount != null ? i.amount / 100 : null,
-        status_cobranca: c.status || null,
-        codigo_retorno: t.acquirer_return_code ?? null,
-        mensagem: t.acquirer_message || t.gateway_response?.errors?.[0]?.message || null,
-        cartao: t.card ? `${t.card.brand || ''} ••${t.card.last_four_digits || ''}` : null,
-        data: c.created_at || i.created_at || null,
-      };
-    });
+    // A lista de faturas não traz o código do banco: busca cada cobrança.
+    out.faturas = await Promise.all(
+      (inv?.data || []).map(async (i) => {
+        let c = i.charge || {};
+        if (c.id) {
+          try { c = await pagarmeRequest('GET', `/charges/${c.id}`); } catch { /* usa o resumo */ }
+        }
+        const t = c.last_transaction || {};
+        return {
+          status_fatura: i.status,
+          valor: i.amount != null ? i.amount / 100 : null,
+          id_cobranca: c.id || null,
+          status_cobranca: c.status || null,
+          codigo_retorno: t.acquirer_return_code ?? null,
+          mensagem: t.acquirer_message || t.gateway_response?.errors?.[0]?.message || null,
+          resposta_gateway: t.gateway_response?.code ?? null,
+          cartao: t.card ? `${t.card.brand || ''} ${t.card.first_six_digits || ''}••${t.card.last_four_digits || ''}` : null,
+          data: c.created_at || i.created_at || null,
+        };
+      })
+    );
   } catch (err) {
     out.erro = err.message;
   }
