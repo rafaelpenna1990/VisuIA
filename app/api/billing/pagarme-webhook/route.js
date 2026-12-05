@@ -8,6 +8,7 @@ import {
 import { pagarmeRequest } from '../../../../lib/pagarme.js';
 import { creditPaidCharge, ensureLocalSubscription, userFromCustomer } from '../../../../lib/pagarmeSync.js';
 import { sendPaymentFailedEmail } from '../../../../lib/paymentFailedEmail.js';
+import { alertChargeDeclined } from '../../../../lib/ownerAlerts.js';
 
 // Recebe os avisos (webhooks) da Pagar.me. Cadastre a URL
 //   https://SEU-SITE/api/billing/pagarme-webhook?token=<PAGARME_WEBHOOK_TOKEN>
@@ -30,8 +31,11 @@ function tokenIsValid(request) {
 
 async function handleChargeFailed(chargeId) {
   const charge = await pagarmeRequest('GET', `/charges/${chargeId}`);
-  if (!charge.invoice) return; // compra avulsa recusada: o cliente vê na hora
-  const user = await userFromCustomer(charge.customer);
+  const isSubscription = !!charge.invoice;
+  const user = await userFromCustomer(charge.customer).catch(() => null);
+  // Avisa o dono (com o código de retorno) em toda recusa, avulsa ou assinatura.
+  await alertChargeDeclined({ charge, user, isSubscription });
+  if (!isSubscription) return; // compra avulsa recusada: o cliente vê na hora
   if (user) await sendPaymentFailedEmail(user);
 }
 
