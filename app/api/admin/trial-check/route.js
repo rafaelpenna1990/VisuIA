@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { isAdminAuthorized } from '../../../../lib/adminAuth.js';
-import { getAllSubscribers, getSetting } from '../../../../lib/db.js';
+import getDb, { getSetting } from '../../../../lib/db.js';
 import { pagarmeRequest } from '../../../../lib/pagarme.js';
 
 // Só LEITURA. Abra no navegador:
@@ -49,7 +49,14 @@ export async function GET(request) {
 
   const trialDays = Number(getSetting('trial_days', '7')) || 7;
   const limit = Date.now() - trialDays * 86400000;
-  const subs = getAllSubscribers().filter(
+  // Consulta própria: getAllSubscribers() não devolve o id da assinatura na Stone.
+  const all = getDb().prepare(`
+    SELECT s.stripe_subscription_id, u.email, s.plan, s.status, s.provider,
+           s.first_charge_done, s.created_at
+    FROM subscriptions s JOIN users u ON u.id = s.user_id
+    ORDER BY s.created_at DESC
+  `).all();
+  const subs = all.filter(
     (s) =>
       s.status === 'trialing' &&
       s.provider === 'pagarme' &&
@@ -74,7 +81,7 @@ export async function GET(request) {
 
   return NextResponse.json({
     total_verificadas: rows.length,
-    ignoradas_nao_stone: getAllSubscribers().filter((s) => s.status === 'trialing' && s.provider !== 'pagarme').length,
+    ignoradas_nao_stone: all.filter((s) => s.status === 'trialing' && s.provider !== 'pagarme').length,
     resumo_status_stone: resumo,
     codigos_de_retorno: codigos,
     assinaturas: rows,
