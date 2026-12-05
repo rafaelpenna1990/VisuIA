@@ -27,7 +27,20 @@ export async function POST(request) {
 
   try {
     const customer = await ensureCustomer(user, buyer.extra);
-    const cardId = await saveCardFromToken(customer.id, body.token);
+    // PAGARME_VERIFY_CARD=1 (Railway) liga a verificação do cartão no cadastro.
+    const verify = process.env.PAGARME_VERIFY_CARD === '1';
+    let cardId;
+    try {
+      cardId = await saveCardFromToken(customer.id, body.token, { verify });
+    } catch (err) {
+      if (verify && err.status && err.status < 500) {
+        return NextResponse.json(
+          { error: 'Não conseguimos validar este cartão. Confira os dados ou use outro cartão de crédito com limite disponível.' },
+          { status: 402 }
+        );
+      }
+      throw err;
+    }
     const subscription = await createCardSubscription(user, plan, { trialDays, customerId: customer.id, cardId });
     if (['canceled', 'failed'].includes(subscription?.status)) {
       return NextResponse.json({ error: 'O cartão foi recusado. Confira os dados ou tente outro cartão.' }, { status: 402 });
