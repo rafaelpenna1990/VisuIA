@@ -112,6 +112,15 @@ export async function GET(request) {
     return NextResponse.json({ done: false });
   }
 
+  // Pronto na Muapi mas sem URL reconhecida: não conclui (o vídeo sumiria da
+  // galeria). Mantém pendente; a sincronização do servidor guarda a resposta
+  // crua para diagnóstico.
+  if (!result.url) {
+    updateLastStatusRaw(job.id, result.raw || null);
+    console.error('[poll] pronto sem URL, job', job.id, JSON.stringify(result.raw).slice(0, 500));
+    return NextResponse.json({ done: false });
+  }
+
   // TEMPORARY DEBUG: print Muapi's raw response to the Railway logs so we
   // can see exactly which field the video URL comes back in. Safe to
   // remove once the URL-extraction logic in muapi.js is confirmed correct.
