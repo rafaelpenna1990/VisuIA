@@ -31,7 +31,13 @@ export async function POST(request) {
 
   // A conta só vira utilizável depois que a pessoa clica no link enviado por
   // e-mail (sem sessão aberta aqui). O boas-vindas sai quando ela confirmar.
-  await sendVerificationEmail(user);
+  const sent = await sendVerificationEmail(user);
+  if (!sent) {
+    return NextResponse.json(
+      { error: 'Sua conta foi criada, mas não conseguimos enviar o e-mail de confirmação agora. Tente entrar em alguns minutos que enviamos o link de novo.' },
+      { status: 502 }
+    );
+  }
 
   return NextResponse.json({ pendingVerification: true, email: user.email });
 }
