@@ -579,7 +579,7 @@ function ContaContent() {
                           onMouseLeave={(e) => { e.currentTarget.pause(); e.currentTarget.currentTime = 0; }}
                         />
                       ) : (
-                        <img src={item.output_url} alt={item.model} className="w-full h-full object-cover" />
+                        <img src={item.output_url} alt={item.model} loading="lazy" decoding="async" className="w-full h-full object-cover" />
                       )}
 
                       <div className="absolute top-2 right-2 flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
