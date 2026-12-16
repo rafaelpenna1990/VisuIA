@@ -13,17 +13,31 @@ import { pagarmeRequest } from '../../../../lib/pagarme.js';
 // Janela (UTC): 15/12 20:00 até 16/12 09:00. Mude com &de=2026-12-15T20:00:00Z&ate=2026-12-16T09:00:00Z
 //
 // Só cancela assinatura que (a) foi criada na janela, (b) NÃO está cancelada e
-// (c) o e-mail do cliente NÃO tem conta no site (as contas do ataque foram
+// (c) o e-mail do cliente NÃO tem conta no site; busca TODAS as ativas/futuras, sem filtro de data (as contas do ataque foram
 // apagadas; quem ainda tem conta, como cliente real, fica de fora e é listado).
 // Também mostra as COBRANÇAS pagas na janela, para saber se há algo a estornar.
-async function listAll(path, params, maxPages = 40) {
+async function listAll(path, params, maxPages = 300) {
+  // A Stone pode devolver páginas menores que o "size" pedido (ex.: 30), então
+  // não dá para parar quando a página vem "curta": segue até vir vazia ou até
+  // alcançar o total informado em paging.total.
   const out = [];
+  const seen = new Set();
+  let total = null;
   for (let page = 1; page <= maxPages; page++) {
     const qs = new URLSearchParams({ page: String(page), size: '100', ...params });
     const r = await pagarmeRequest('GET', `${path}?${qs}`);
     const data = r?.data || [];
-    out.push(...data);
-    if (data.length < 100) break;
+    if (r?.paging?.total != null) total = r.paging.total;
+    let novos = 0;
+    for (const d of data) {
+      if (!seen.has(d.id)) {
+        seen.add(d.id);
+        out.push(d);
+        novos++;
+      }
+    }
+    if (!data.length || !novos) break;
+    if (total != null && out.length >= total) break;
   }
   return out;
 }
@@ -39,24 +53,47 @@ export async function GET(request) {
   const db = getDb();
   const hasUser = db.prepare('SELECT id FROM users WHERE lower(email) = lower(?)');
 
-  let subs;
+  // Busca TODAS as assinaturas ainda vivas (sem filtro de data, que não foi
+  // confiável): ativas, futuras (período grátis) e qualquer outra que não seja
+  // cancelada/falha. Depois decide pelo padrão do ataque.
+  let subs = [];
+  const seenSub = new Set();
   try {
-    subs = await listAll('/subscriptions', { created_since: de, created_until: ate });
+    for (const st of ['active', 'future']) {
+      for (const x of await listAll('/subscriptions', { status: st })) {
+        if (!seenSub.has(x.id)) {
+          seenSub.add(x.id);
+          subs.push(x);
+        }
+      }
+    }
   } catch (err) {
     return NextResponse.json({ error: `Stone: ${err.status || ''} ${err.message}` }, { status: 502 });
   }
 
+  const padraoAtaque = /^\d{8,10}@gmail\.com$/i;
+  const inicio = Date.parse(de);
+  const fim = Date.parse(ate);
   const porStatus = {};
   const vivas = [];
   for (const s of subs) {
     porStatus[s.status] = (porStatus[s.status] || 0) + 1;
-    if (s.status === 'canceled') continue;
     const email = s.customer?.email || null;
+    const t = Date.parse(s.created_at);
+    const naJanela = t >= inicio && t < fim;
+    const suspeita = naJanela || (email && padraoAtaque.test(email));
     const local = email ? hasUser.get(email) : null;
-    vivas.push({ id: s.id, status: s.status, email, criada_em: s.created_at, conta_no_site: local ? local.id : null });
+    vivas.push({
+      id: s.id,
+      status: s.status,
+      email,
+      criada_em: s.created_at,
+      conta_no_site: local ? local.id : null,
+      suspeita,
+    });
   }
-  const aCancelar = vivas.filter((v) => !v.conta_no_site);
-  const mantidas = vivas.filter((v) => v.conta_no_site);
+  const aCancelar = vivas.filter((v) => v.suspeita && !v.conta_no_site);
+  const mantidas = vivas.filter((v) => !v.suspeita || v.conta_no_site);
 
   const canceladas = [];
   const falhas = [];
@@ -90,13 +127,16 @@ export async function GET(request) {
     janela: { de, ate },
     modo: cancelar ? 'CANCELOU' : 'SÓ LISTOU (nada foi alterado)',
     assinaturas_na_janela: subs.length,
+    aviso: 'A lista agora percorre todas as páginas da Stone.',
     por_status: porStatus,
     nao_canceladas: vivas.length,
     a_cancelar: aCancelar.length,
-    mantidas_porque_tem_conta_no_site: mantidas,
+    mantidas_fora_do_padrao_ou_com_conta_no_site: mantidas.slice(0, 100),
+    total_mantidas: mantidas.length,
     canceladas: canceladas.length,
     falhas,
     cobrancas,
     amostra_a_cancelar: aCancelar.slice(0, 15),
+    regra: 'cancela se: está viva na Stone E (criada na janela OU e-mail numérico @gmail.com) E o e-mail não tem conta no site',
   });
 }
