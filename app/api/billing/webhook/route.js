@@ -11,6 +11,7 @@ import {
   getPlanById,
   getSetting,
   getUserById,
+  getTrialDays,
 } from '../../../../lib/db.js';
 import { sendSubscriptionWelcomeEmail } from '../../../../lib/subscriptionWelcomeEmail.js';
 
@@ -106,7 +107,7 @@ export async function POST(request) {
       if (userId && plan) {
         createSubscription(userId, session.subscription, session.customer, planId);
         addCredits(userId, trialBonusReais(), `Bônus do período grátis — plano ${plan.name}`, session.id);
-        await sendSubscriptionWelcomeEmail(getUserById(userId), plan, { trialDays: Number(getSetting('trial_days', '7')) || 7 });
+        await sendSubscriptionWelcomeEmail(getUserById(userId), plan, { trialDays: getTrialDays() });
         await sendOaiqConversion(session.id, event.created, `${process.env.APP_URL || 'https://www.visuia.ai'}/conta?tab=assinatura`);
       }
     } else {

@@ -15,7 +15,7 @@ export default function SubscriptionModal({ onClose, onBuyWithoutSubscription })
   const [plans, setPlans] = useState([]);
   const [trialBonusTokens, setTrialBonusTokens] = useState(500);
   const [trialEntryFeeCents, setTrialEntryFeeCents] = useState(0);
-  const [trialDays, setTrialDays] = useState(7);
+  const [trialDays, setTrialDays] = useState(0);
   const [subscribing, setSubscribing] = useState(null);
   const [error, setError] = useState(null);
   const [pagarmeForm, setPagarmeForm] = useState(null);
@@ -28,12 +28,13 @@ export default function SubscriptionModal({ onClose, onBuyWithoutSubscription })
         setPlans(data.plans || []);
         if (data.trialBonusTokens) setTrialBonusTokens(data.trialBonusTokens);
         setTrialEntryFeeCents(data.trialEntryFeeCents || 0);
-        if (data.trialDays) setTrialDays(data.trialDays);
+        if (typeof data.trialDays === 'number') setTrialDays(data.trialDays);
       })
       .catch(() => {});
   }, []);
 
-  const hasEntryFee = trialEntryFeeCents > 0;
+  const hasTrial = trialDays > 0;
+  const hasEntryFee = hasTrial && trialEntryFeeCents > 0;
   const entryFeeLabel = `R$ ${(trialEntryFeeCents / 100).toFixed(2).replace('.', ',')}`;
 
   const handleSubscribe = async (planId) => {
@@ -80,10 +81,14 @@ export default function SubscriptionModal({ onClose, onBuyWithoutSubscription })
           {t('subscription.welcomeOffer')}
         </span>
         <h1 className="text-white font-black text-2xl mb-1">
-          {t('subscription.titlePrefix')} {trialBonusTokens.toLocaleString('pt-BR')} {t('subscription.titleSuffix')}
+          {hasTrial
+            ? `${t('subscription.titlePrefix')} ${trialBonusTokens.toLocaleString('pt-BR')} ${t('subscription.titleSuffix')}`
+            : t('subscription.noTrialTitle')}
         </h1>
         <p className="text-white/50 text-sm mb-6">
-          {hasEntryFee ? (
+          {!hasTrial ? (
+            t('subscription.noTrialDesc')
+          ) : hasEntryFee ? (
             <>
               {t('subscription.descEntryFeePrefix')} <span className="text-primary font-semibold">{trialDays} {t('subscription.descEntryFeeMiddle')} {entryFeeLabel}</span> —
               {' '}{trialBonusTokens.toLocaleString('pt-BR')} {t('subscription.descEntryFeeSuffix', { days: trialDays })}
@@ -99,9 +104,11 @@ export default function SubscriptionModal({ onClose, onBuyWithoutSubscription })
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
           {plans.map((plan) => (
             <div key={plan.id} className="bg-card-bg border border-white/10 rounded-2xl p-5 flex flex-col relative">
-              <span className="text-primary text-[10px] font-bold uppercase tracking-wider mb-2">
-                + {trialBonusTokens.toLocaleString('pt-BR')} {t('subscription.freeNowBadge')}
-              </span>
+              {hasTrial && (
+                <span className="text-primary text-[10px] font-bold uppercase tracking-wider mb-2">
+                  + {trialBonusTokens.toLocaleString('pt-BR')} {t('subscription.freeNowBadge')}
+                </span>
+              )}
               <p className="text-white font-black text-base mb-1">{plan.name}</p>
               {plan.promo_amount_cents != null && plan.promo_amount_cents > plan.amount_cents && (
                 <p className="text-white/40 text-xs line-through mb-0.5">
@@ -110,7 +117,7 @@ export default function SubscriptionModal({ onClose, onBuyWithoutSubscription })
               )}
               <p className="text-primary font-bold text-xl mb-1">
                 R$ {(plan.amount_cents / 100).toFixed(0)}
-                <span className="text-white/40 text-xs font-normal">{t('subscription.perMonthAfterTrial', { days: trialDays })}</span>
+                <span className="text-white/40 text-xs font-normal">{hasTrial ? t('subscription.perMonthAfterTrial', { days: trialDays }) : t('subscription.perMonth')}</span>
               </p>
               <p className="text-white/50 text-xs mb-5">{plan.tokens.toLocaleString('pt-BR')} {t('subscription.tokensPerMonth')}</p>
               <button
@@ -118,7 +125,7 @@ export default function SubscriptionModal({ onClose, onBuyWithoutSubscription })
                 disabled={subscribing !== null}
                 className="mt-auto w-full py-2 rounded-xl bg-primary text-black font-bold text-sm hover:opacity-90 transition-opacity disabled:opacity-50"
               >
-                {subscribing === plan.id ? t('subscription.redirecting') : hasEntryFee ? `${t('subscription.startFor')} ${entryFeeLabel}` : t('subscription.startFree')}
+                {subscribing === plan.id ? t('subscription.redirecting') : hasEntryFee ? `${t('subscription.startFor')} ${entryFeeLabel}` : hasTrial ? t('subscription.startFree') : t('subscription.subscribeNow')}
               </button>
             </div>
           ))}

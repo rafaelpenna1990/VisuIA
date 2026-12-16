@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { isAdminAuthorized } from '../../../../lib/adminAuth.js';
-import getDb, { getSetting } from '../../../../lib/db.js';
+import getDb, { getSetting, getTrialDays } from '../../../../lib/db.js';
 import { pagarmeRequest } from '../../../../lib/pagarme.js';
 
 // Só LEITURA. Abra no navegador:
@@ -55,7 +55,7 @@ async function check(sub) {
 export async function GET(request) {
   if (!isAdminAuthorized(request)) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
 
-  const trialDays = Number(getSetting('trial_days', '7')) || 7;
+  const trialDays = getTrialDays();
   const limit = Date.now() - trialDays * 86400000;
   // Consulta própria: getAllSubscribers() não devolve o id da assinatura na Stone.
   const all = getDb().prepare(`

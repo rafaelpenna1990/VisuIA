@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { Resend } from 'resend';
 import { isAdminAuthorized } from '../../../../lib/adminAuth.js';
-import getDb, { getPlanById, getSetting, setSetting } from '../../../../lib/db.js';
+import getDb, { getPlanById, getSetting, setSetting, getTrialDays } from '../../../../lib/db.js';
 import { emailHtml } from '../../../../lib/emailTemplate.js';
 
 // E-mail de recuperação para quem ficou "em teste" na Stone com a primeira
@@ -12,7 +12,7 @@ import { emailHtml } from '../../../../lib/emailTemplate.js';
 // Cada pessoa recebe no máximo 1 e-mail (fica registrado). Para reenviar: &again=1.
 
 function pending() {
-  const trialDays = Number(getSetting('trial_days', '7')) || 7;
+  const trialDays = getTrialDays();
   const rows = getDb().prepare(`
     SELECT s.user_id, u.email, s.plan, s.created_at
     FROM subscriptions s JOIN users u ON u.id = s.user_id

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { isAdminAuthorized } from '../../../../lib/adminAuth.js';
-import { getAllPlans, getSetting } from '../../../../lib/db.js';
+import { getAllPlans, getSetting, getTrialDays } from '../../../../lib/db.js';
 import { getPagarmeBaseUrl, getPagarmeKeyKind, isPagarmeConfigured, pagarmeRequest } from '../../../../lib/pagarme.js';
 import { ensureCustomer, ensurePlan, createSubscriptionLink, createPackLink } from '../../../../lib/pagarmeBilling.js';
 import { PACKS } from '../../../../lib/packs.js';
@@ -33,7 +33,7 @@ export async function GET(request) {
     }
   }
 
-  const trialDays = Number(getSetting('trial_days', '7')) || 7;
+  const trialDays = getTrialDays();
   const plans = getAllPlans();
   const fakeUser = { id: 'diagnostico', email: 'diagnostico@visuia.ai', name: 'Diagnostico VisuIA' };
 

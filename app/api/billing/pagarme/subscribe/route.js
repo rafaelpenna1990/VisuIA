@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server';
 import { getSessionUser } from '../../../../../lib/auth.js';
-import { getPlanById, getSetting } from '../../../../../lib/db.js';
+import { getPlanById, getSetting, getTrialDays } from '../../../../../lib/db.js';
 import { getBillingProviderForUser } from '../../../../../lib/billingProvider.js';
 import { ensureCustomer, saveCardFromTokenDetailed, createCardSubscription } from '../../../../../lib/pagarmeBilling.js';
-import { ensureLocalSubscription } from '../../../../../lib/pagarmeSync.js';
+import { ensureLocalSubscription, creditPaidCharge } from '../../../../../lib/pagarmeSync.js';
+import { pagarmeRequest } from '../../../../../lib/pagarme.js';
 import { guardPayment, noteDecline, rejectIfBlockedCard } from '../../../../../lib/abuse.js';
 import { allow, getClientIp } from '../../../../../lib/rateLimit.js';
 import { readBuyerData } from '../../../../../lib/pagarmeForm.js';
@@ -33,7 +34,7 @@ export async function POST(request) {
   const buyer = readBuyerData(body);
   if (buyer.error) return NextResponse.json({ error: buyer.error }, { status: 400 });
 
-  const trialDays = Number(getSetting('trial_days', '7')) || 7;
+  const trialDays = getTrialDays();
 
   try {
     const customer = await ensureCustomer(user, buyer.extra);
@@ -62,7 +63,35 @@ export async function POST(request) {
       noteDecline(request, user);
       return NextResponse.json({ error: 'O cartão foi recusado. Confira os dados ou tente outro cartão.' }, { status: 402 });
     }
+    // Sem período grátis a primeira mensalidade é cobrada agora: se não foi
+    // aprovada, cancela a assinatura e avisa; se foi, credita os tokens já.
+    if (trialDays === 0) {
+      let paid = false;
+      let failed = false;
+      try {
+        const invoices = await pagarmeRequest('GET', `/invoices?subscription_id=${subscription.id}&size=5`);
+        for (const inv of invoices?.data || []) {
+          const st = inv.charge?.status;
+          if (st === 'paid') paid = true;
+          else if (st === 'failed' || st === 'canceled') failed = true;
+        }
+        if (!paid && !failed && !(invoices?.data || []).length) failed = true;
+      } catch { /* sem resposta: deixa o aviso (webhook) decidir */ }
+      if (failed && !paid) {
+        try { await pagarmeRequest('DELETE', `/subscriptions/${subscription.id}`, { cancel_pending_invoices: true }); } catch { /* ignora */ }
+        noteDecline(request, user);
+        return NextResponse.json({ error: 'O pagamento não foi aprovado. Confira os dados ou tente outro cartão.' }, { status: 402 });
+      }
+    }
     await ensureLocalSubscription(subscription.id);
+    if (trialDays === 0) {
+      try {
+        const invoices = await pagarmeRequest('GET', `/invoices?subscription_id=${subscription.id}&size=5`);
+        for (const inv of invoices?.data || []) {
+          if (inv.charge?.id && inv.charge?.status === 'paid') await creditPaidCharge(inv.charge.id);
+        }
+      } catch { /* o webhook completa */ }
+    }
     return NextResponse.json({ ok: true });
   } catch (err) {
     return NextResponse.json({ error: `Não foi possível concluir: ${err.message}` }, { status: 502 });

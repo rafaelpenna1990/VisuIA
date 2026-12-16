@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import Stripe from 'stripe';
 import { getSessionUser } from '../../../../lib/auth.js';
-import { getPlanById, getSetting } from '../../../../lib/db.js';
+import { getPlanById, getSetting, getTrialDays } from '../../../../lib/db.js';
 import { getBillingProviderForUser } from '../../../../lib/billingProvider.js';
 import { createSubscriptionLink } from '../../../../lib/pagarmeBilling.js';
 import { pagarmeFormEnabled, getPagarmePublicKey } from '../../../../lib/pagarmeForm.js';
@@ -20,7 +20,7 @@ export async function POST(request) {
   if (!chosen) return NextResponse.json({ error: 'Plano inválido' }, { status: 400 });
 
   const entryFeeCents = Number(getSetting('trial_entry_fee_cents', '0')) || 0;
-  const trialDays = Number(getSetting('trial_days', '7')) || 7;
+  const trialDays = getTrialDays();
 
   if (getBillingProviderForUser(user) === 'pagarme') {
     if (pagarmeFormEnabled()) {
