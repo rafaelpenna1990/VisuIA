@@ -16,6 +16,7 @@ export default function AuthModal({ initialMode = 'login', onAuthenticated, onCl
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
   const [forgotSent, setForgotSent] = useState(false);
+  const [pendingEmail, setPendingEmail] = useState(null);
 
   const submit = async (e) => {
     e.preventDefault();
@@ -30,6 +31,10 @@ export default function AuthModal({ initialMode = 'login', onAuthenticated, onCl
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Algo deu errado');
       if (mode === 'signup') trackSignup();
+      if (data.pendingVerification) {
+        setPendingEmail(data.email || email);
+        return;
+      }
       onAuthenticated(data.user, mode);
     } catch (err) {
       setError(err.message);
@@ -85,7 +90,21 @@ export default function AuthModal({ initialMode = 'login', onAuthenticated, onCl
 
         <img src="/logo.png" alt="VisuIA" className="h-14 w-auto max-w-full mb-2" />
 
-        {mode === 'forgot' ? (
+        {pendingEmail ? (
+          <>
+            <p className="text-white text-base font-semibold mb-2">Confirme seu e-mail</p>
+            <p className="text-white/60 text-sm mb-6">
+              Enviamos um link para <b className="text-white">{pendingEmail}</b>. Clique nele para ativar sua conta e entrar. Se não achar, confira o spam.
+            </p>
+            <button
+              type="button"
+              onClick={onClose}
+              className="w-full py-2 rounded-lg bg-[#FC6305] text-black font-semibold text-sm hover:opacity-90 transition-opacity"
+            >
+              Ok
+            </button>
+          </>
+        ) : mode === 'forgot' ? (
           <>
             <p className="text-white/50 text-sm mb-6">
               {forgotSent

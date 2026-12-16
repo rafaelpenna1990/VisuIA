@@ -11,6 +11,7 @@ export default function AuthGate({ onAuthenticated }) {
   const [password, setPassword] = useState('');
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [pendingEmail, setPendingEmail] = useState(null);
 
   const submit = async (e) => {
     e.preventDefault();
@@ -24,6 +25,10 @@ export default function AuthGate({ onAuthenticated }) {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Algo deu errado');
+      if (data.pendingVerification) {
+        setPendingEmail(data.email || email);
+        return;
+      }
       onAuthenticated(data.user);
     } catch (err) {
       setError(err.message);
@@ -31,6 +36,20 @@ export default function AuthGate({ onAuthenticated }) {
       setLoading(false);
     }
   };
+
+  if (pendingEmail) {
+    return (
+      <div className="min-h-screen bg-[#000000] flex items-center justify-center px-4">
+        <div className="bg-[#0d0d0d] border border-white/10 rounded-2xl p-8 w-full max-w-sm">
+          <Logo version={assetsVersion} className="h-14 w-auto max-w-full mb-4" />
+          <p className="text-white text-base font-semibold mb-2">Confirme seu e-mail</p>
+          <p className="text-white/60 text-sm">
+            Enviamos um link para <b className="text-white">{pendingEmail}</b>. Clique nele para ativar sua conta e entrar. Se não achar, confira o spam.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#000000] flex items-center justify-center px-4">

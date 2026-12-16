@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { getUserByEmail } from '../../../../lib/db.js';
+import { getUserByEmail, recentVerificationCount } from '../../../../lib/db.js';
+import { sendVerificationEmail } from '../../../../lib/emailVerification.js';
 import { verifyPassword, createSessionToken, setSessionCookie } from '../../../../lib/auth.js';
 
 export async function POST(request) {
@@ -11,6 +12,14 @@ export async function POST(request) {
   }
   if (!(await verifyPassword(password, user.password_hash))) {
     return NextResponse.json({ error: 'E-mail ou senha incorretos' }, { status: 401 });
+  }
+
+  if (!user.email_verified) {
+    if (recentVerificationCount(user.id, 10) === 0) await sendVerificationEmail(user);
+    return NextResponse.json(
+      { error: `Confirme seu e-mail para entrar. Enviamos um link para ${user.email} (confira também o spam).` },
+      { status: 403 }
+    );
   }
 
   const token = createSessionToken(user.id);

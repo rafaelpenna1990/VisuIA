@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getUserByEmail, createUser } from '../../../../lib/db.js';
-import { hashPassword, createSessionToken, setSessionCookie } from '../../../../lib/auth.js';
-import { sendWelcomeEmail } from '../../../../lib/welcomeEmail.js';
+import { hashPassword } from '../../../../lib/auth.js';
+import { sendVerificationEmail } from '../../../../lib/emailVerification.js';
 import { allow, getClientIp } from '../../../../lib/rateLimit.js';
 import { isIpBlocked } from '../../../../lib/db.js';
 
@@ -29,16 +29,9 @@ export async function POST(request) {
   const passwordHash = await hashPassword(password);
   const user = createUser(email, passwordHash);
 
-  const token = createSessionToken(user.id);
-  await setSessionCookie(token);
+  // A conta só vira utilizável depois que a pessoa clica no link enviado por
+  // e-mail (sem sessão aberta aqui). O boas-vindas sai quando ela confirmar.
+  await sendVerificationEmail(user);
 
-  // Não espera o e-mail terminar de enviar — o cadastro já foi concluído
-  // com sucesso (conta criada, sessão aberta), então a resposta não deve
-  // ficar lenta nem falhar por causa do envio de e-mail. sendWelcomeEmail
-  // nunca lança erro, só registra no console se algo der errado.
-  sendWelcomeEmail(user);
-
-  return NextResponse.json({
-    user: { id: user.id, email: user.email, credits_balance: user.credits_balance },
-  });
+  return NextResponse.json({ pendingVerification: true, email: user.email });
 }

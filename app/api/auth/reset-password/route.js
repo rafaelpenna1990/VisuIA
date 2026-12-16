@@ -3,6 +3,7 @@ import {
   getValidPasswordResetToken,
   consumePasswordResetToken,
   adminSetPassword,
+  markEmailVerified,
 } from '../../../../lib/db.js';
 import { hashPassword } from '../../../../lib/auth.js';
 
@@ -27,6 +28,7 @@ export async function POST(request) {
   const passwordHash = await hashPassword(password);
   adminSetPassword(resetRow.user_id, passwordHash);
   consumePasswordResetToken(token);
+  markEmailVerified(resetRow.user_id);
 
   return NextResponse.json({ ok: true });
 }
