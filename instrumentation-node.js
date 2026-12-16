@@ -2,8 +2,17 @@
 // entrega automática de gerações (independente do navegador do cliente).
 import { maybeSendDailyReport } from './lib/dailyReport.js';
 import { reconcilePending } from './lib/generationSync.js';
+import { maybeSendAbuseAlert } from './lib/abuseAlert.js';
 
 export function startSchedulers() {
+  // Alerta por e-mail quando os cadastros ou as recusas de cartão disparam.
+  // Desligar com DISABLE_ABUSE_ALERT=1.
+  if (process.env.DISABLE_ABUSE_ALERT !== '1') {
+    const check = () => maybeSendAbuseAlert().catch((e) => console.error('[abuseAlert]', e.message));
+    setTimeout(check, 90 * 1000);
+    setInterval(check, 5 * 60 * 1000);
+  }
+
   if (process.env.DISABLE_DAILY_REPORT !== '1') {
     const tick = () => maybeSendDailyReport().catch((e) => console.error('[dailyReport]', e.message));
     setTimeout(tick, 60 * 1000);

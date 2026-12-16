@@ -3,8 +3,12 @@ import { getUserByEmail, createUser } from '../../../../lib/db.js';
 import { hashPassword, createSessionToken, setSessionCookie } from '../../../../lib/auth.js';
 import { sendWelcomeEmail } from '../../../../lib/welcomeEmail.js';
 import { allow, getClientIp } from '../../../../lib/rateLimit.js';
+import { isIpBlocked } from '../../../../lib/db.js';
 
 export async function POST(request) {
+  if (isIpBlocked(getClientIp(request))) {
+    return NextResponse.json({ error: 'Não foi possível criar a conta agora.' }, { status: 403 });
+  }
   // Máx. 5 cadastros por hora por IP (barra criação de contas em massa).
   if (!allow(`signup:${getClientIp(request)}`, 5, 3600000)) {
     return NextResponse.json({ error: 'Muitas tentativas. Tente de novo mais tarde.' }, { status: 429 });

@@ -2,8 +2,9 @@ import { NextResponse } from 'next/server';
 import { getSessionUser } from '../../../../../lib/auth.js';
 import { PACKS } from '../../../../../lib/packs.js';
 import { getBillingProviderForUser } from '../../../../../lib/billingProvider.js';
-import { ensureCustomer, saveCardFromToken, createPackOrder } from '../../../../../lib/pagarmeBilling.js';
+import { ensureCustomer, saveCardFromTokenDetailed, createPackOrder } from '../../../../../lib/pagarmeBilling.js';
 import { creditPaidCharge } from '../../../../../lib/pagarmeSync.js';
+import { guardPayment, noteDecline, rejectIfBlockedCard } from '../../../../../lib/abuse.js';
 import { readBuyerData } from '../../../../../lib/pagarmeForm.js';
 
 // Compra de um pacote avulso: cartão (token gerado no navegador) ou Pix.
@@ -13,6 +14,9 @@ export async function POST(request) {
   if (getBillingProviderForUser(user) !== 'pagarme') {
     return NextResponse.json({ error: 'Pagamento por esta via não está habilitado' }, { status: 403 });
   }
+
+  const blocked = await guardPayment(request, user);
+  if (blocked) return blocked;
 
   const body = await request.json().catch(() => ({}));
   const pack = PACKS[body.pack];
@@ -27,7 +31,15 @@ export async function POST(request) {
 
   try {
     const customer = await ensureCustomer(user, buyer.extra);
-    const cardId = method === 'card' ? await saveCardFromToken(customer.id, body.token) : null;
+    let cardId = null;
+    if (method === 'card') {
+      const card = await saveCardFromTokenDetailed(customer.id, body.token);
+      cardId = card.id;
+      if (await rejectIfBlockedCard(customer.id, card)) {
+        noteDecline(request, user);
+        return NextResponse.json({ error: 'O cartão foi recusado. Confira os dados ou tente outro cartão.' }, { status: 402 });
+      }
+    }
     const order = await createPackOrder(user, pack, body.pack, { customerId: customer.id, cardId, method });
     const charge = order?.charges?.[0];
     if (!charge) throw new Error('A Pagar.me não devolveu a cobrança');
@@ -45,6 +57,7 @@ export async function POST(request) {
       await creditPaidCharge(charge.id);
       return NextResponse.json({ ok: true, paid: true });
     }
+    noteDecline(request, user);
     const reason = charge.last_transaction?.acquirer_message || charge.last_transaction?.gateway_response?.errors?.[0]?.message;
     return NextResponse.json(
       { error: `Pagamento não aprovado${reason ? `: ${reason}` : ''}. Confira os dados ou tente outro cartão.` },

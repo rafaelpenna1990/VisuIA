@@ -95,15 +95,23 @@ export async function GET(request) {
   const aCancelar = vivas.filter((v) => v.suspeita && !v.conta_no_site);
   const mantidas = vivas.filter((v) => !v.suspeita || v.conta_no_site);
 
+  // Cancelamento por ID, para casos pontuais (ex.: &cancelar=SIM&ids=sub_AAA,sub_BBB).
+  // Só aceita IDs que estejam vivos na Stone (conferidos na lista acima).
+  const ids = (sp.get('ids') || '').split(',').map((x) => x.trim()).filter(Boolean);
+  const porId = vivas.filter((v) => ids.includes(v.id));
+  const alvo = ids.length ? porId : aCancelar;
+  const idsNaoEncontrados = ids.filter((i) => !vivas.some((v) => v.id === i));
   const canceladas = [];
   const falhas = [];
   if (cancelar) {
-    for (const v of aCancelar) {
+    const updLocal = db.prepare("UPDATE subscriptions SET status = 'canceled', updated_at = datetime('now') WHERE stripe_subscription_id = ?");
+    for (const v of alvo) {
       try {
         await pagarmeRequest('DELETE', `/subscriptions/${v.id}`, { cancel_pending_invoices: true });
+        updLocal.run(v.id);
         canceladas.push(v.id);
       } catch (err) {
-        if (err.status === 404) canceladas.push(v.id);
+        if (err.status === 404) { updLocal.run(v.id); canceladas.push(v.id); }
         else falhas.push({ id: v.id, erro: `${err.status || ''} ${err.message}`.trim() });
       }
     }
@@ -133,7 +141,10 @@ export async function GET(request) {
     a_cancelar: aCancelar.length,
     mantidas_fora_do_padrao_ou_com_conta_no_site: mantidas.slice(0, 100),
     total_mantidas: mantidas.length,
+    ids_pedidos: ids,
+    ids_nao_encontrados_vivos: idsNaoEncontrados,
     canceladas: canceladas.length,
+    ids_cancelados: canceladas,
     falhas,
     cobrancas,
     amostra_a_cancelar: aCancelar.slice(0, 15),
