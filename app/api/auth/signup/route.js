@@ -2,8 +2,13 @@ import { NextResponse } from 'next/server';
 import { getUserByEmail, createUser } from '../../../../lib/db.js';
 import { hashPassword, createSessionToken, setSessionCookie } from '../../../../lib/auth.js';
 import { sendWelcomeEmail } from '../../../../lib/welcomeEmail.js';
+import { allow, getClientIp } from '../../../../lib/rateLimit.js';
 
 export async function POST(request) {
+  // Máx. 5 cadastros por hora por IP (barra criação de contas em massa).
+  if (!allow(`signup:${getClientIp(request)}`, 5, 3600000)) {
+    return NextResponse.json({ error: 'Muitas tentativas. Tente de novo mais tarde.' }, { status: 429 });
+  }
   const { email, password } = await request.json();
 
   if (!email || !password || password.length < 8) {

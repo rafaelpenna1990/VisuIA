@@ -4,6 +4,7 @@ import { getPlanById, getSetting } from '../../../../../lib/db.js';
 import { getBillingProviderForUser } from '../../../../../lib/billingProvider.js';
 import { ensureCustomer, saveCardFromToken, createCardSubscription } from '../../../../../lib/pagarmeBilling.js';
 import { ensureLocalSubscription } from '../../../../../lib/pagarmeSync.js';
+import { allow, getClientIp } from '../../../../../lib/rateLimit.js';
 import { readBuyerData } from '../../../../../lib/pagarmeForm.js';
 
 // Cria a assinatura depois que o navegador gerou o token do cartão
@@ -13,6 +14,11 @@ export async function POST(request) {
   if (!user) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 });
   if (getBillingProviderForUser(user) !== 'pagarme') {
     return NextResponse.json({ error: 'Pagamento por esta via não está habilitado' }, { status: 403 });
+  }
+
+  // Máx. 4 tentativas por conta e 8 por IP a cada hora (barra teste de cartões).
+  if (!allow(`sub-user:${user.id}`, 4, 3600000) || !allow(`sub-ip:${getClientIp(request)}`, 8, 3600000)) {
+    return NextResponse.json({ error: 'Muitas tentativas. Tente de novo mais tarde ou fale com suporte@visuia.ai.' }, { status: 429 });
   }
 
   const body = await request.json().catch(() => ({}));
